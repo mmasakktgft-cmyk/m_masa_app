@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="format-detection" content="telephone=no,address=no">
+<meta name="theme-color" content="#EEF1F5" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0F141C" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="いくとこ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>いくとこ</title>
+<style>
+/* 道路の案内標識（青地に白の矢印）を手がかりにした配色。青は「押すと経路が開く」場所だけに使う */
+:root{
+  color-scheme:light dark;
+  --ground:#EEF1F5;--surface:#FFFFFF;--field:#EEF1F5;--ink:#17202C;--ink-2:#566273;--line:#D5DBE4;
+  --sign:#0B4DA2;--on-sign:#FFFFFF;--on-sign-2:#D3E1F5;--link:#0B4DA2;--danger:#B3261E;
+  --toast:#17202C;--on-toast:#FFFFFF;
+}
+@media (prefers-color-scheme:dark){:root{
+  --ground:#0F141C;--surface:#1A212C;--field:#262F3D;--ink:#EDF1F6;--ink-2:#A4B0C0;--line:#323D4D;
+  --sign:#1A5DB8;--on-sign-2:#D6E4F8;--link:#8AB8F5;--danger:#F2938C;--toast:#EDF1F6;--on-toast:#17202C;
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+a{color:inherit;text-decoration:none;touch-action:manipulation}
+h1,h2,h3,p{margin:0}
+svg{display:block;flex:none}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.icon{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+main{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 112px)}
+.top{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+h1{font-size:28px;font-weight:800;line-height:1.2}
+.ib{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--ink-2);flex:none}
+.top .ib{margin-right:-10px}
+
+.search{position:relative;margin-top:10px}
+.search .icon{position:absolute;left:12px;top:11px;width:22px;height:22px;color:var(--ink-2);pointer-events:none}
+.search input{width:100%;height:44px;padding:0 12px 0 42px;border:1px solid var(--line);border-radius:12px;background:var(--surface);appearance:none}
+::placeholder{color:var(--ink-2);opacity:1}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:12px -16px 0;padding:0 16px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);white-space:nowrap;font-size:15px;flex:none}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--ground);font-weight:700}
+
+.notice{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:14px}
+.notice b{display:block;font-size:15px;margin-bottom:2px}
+.notice button{color:var(--link);font-weight:700;min-height:44px;margin-bottom:-10px}
+
+.sec{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-top:14px}
+.sec h2{font-size:15px;font-weight:700;color:var(--ink-2)}
+.sec select{border:0;background:none;height:44px;color:var(--link);font-size:15px;text-align:right;text-align-last:right}
+
+/* お気に入り：標識そのもの */
+.signs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sign{position:relative;background:var(--sign);color:var(--on-sign);border-radius:14px;min-height:132px}
+.sign::before{content:"";position:absolute;inset:5px;border:2px solid var(--on-sign);border-radius:10px;pointer-events:none}
+.sign>a{display:flex;flex-direction:column;justify-content:space-between;gap:10px;height:100%;padding:16px;border-radius:14px}
+.sign b{font-size:18px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sign small{font-size:13px;color:var(--on-sign-2);display:block}
+.sign .arrow{width:34px;height:34px}
+.sign .ib{position:absolute;right:8px;bottom:8px;color:var(--on-sign)}
+
+.list{list-style:none;margin:0;padding:0;background:var(--surface);border-radius:14px;border:1px solid var(--line)}
+.list li{display:flex;align-items:center;position:relative}
+.list li+li::before{content:"";position:absolute;top:0;left:72px;right:0;height:1px;background:var(--line)}
+.list a{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:12px 0 12px 14px;min-height:72px;border-radius:14px}
+.plate{width:44px;height:44px;border-radius:10px;background:var(--sign);color:var(--on-sign);display:grid;place-items:center;flex:none}
+.plate.page{background:none;color:var(--link);box-shadow:inset 0 0 0 2px var(--link)}
+.txt{min-width:0;flex:1}
+.txt b{display:block;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.txt small{display:block;font-size:14px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .ib{margin:0 6px}
+a:active,.chip:active,.btn:active,.fab:active,.ib:active{opacity:.65}
+
+.empty{padding:36px 8px;text-align:center;color:var(--ink-2)}
+.empty svg{width:88px;height:88px;border-radius:18px;margin:0 auto 18px}
+.empty b{display:block;color:var(--ink);font-size:19px;margin-bottom:6px}
+
+.fab{position:fixed;z-index:2;bottom:calc(env(safe-area-inset-bottom) + 16px);left:50%;transform:translateX(-50%);height:56px;padding:0 26px 0 20px;border-radius:16px;background:var(--ink);color:var(--ground);font-weight:700;font-size:17px;display:flex;align-items:center;gap:8px;box-shadow:0 6px 20px rgba(10,20,35,.28)}
+
+dialog{width:100%;max-width:560px;max-height:92dvh;margin:auto auto 0;padding:0;border:0;border-radius:20px 20px 0 0;background:var(--surface);color:var(--ink);overflow-y:auto;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(8,14,24,.5)}
+@media (prefers-reduced-motion:no-preference){dialog[open]{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:0}}}
+.bar{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar h2{font-size:17px}
+.bar button{min-height:44px;min-width:64px;color:var(--link);text-align:left}
+.bar button:last-child{text-align:right;font-weight:700}
+.pad{padding:16px 16px calc(env(safe-area-inset-bottom) + 20px);display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+
+.btn{min-height:50px;padding:8px 12px;border-radius:12px;background:var(--field);font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;line-height:1.3}
+.btn.go{background:var(--sign);color:var(--on-sign)}
+.btn.danger{color:var(--danger)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.three .btn{flex-direction:column;gap:4px;font-size:14px;min-height:72px}
+.head{display:flex;gap:8px;align-items:flex-start}
+.head div{flex:1;min-width:0}
+.head h2{font-size:22px;line-height:1.3;overflow-wrap:anywhere}
+.head p,.memo{color:var(--ink-2);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.head .ib{margin:-6px -8px 0 0}
+.memo{white-space:pre-wrap;color:var(--ink);padding:12px 14px;border-radius:12px;background:var(--field)}
+.starred .icon{fill:currentColor}
+
+.f{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;border:0;padding:0;margin:0;min-width:0}
+.f>label,.f>legend{font-size:14px;font-weight:700;padding:0;margin-bottom:6px}
+.f>label{margin-bottom:0}
+.f input:not([type=radio]),.f textarea{width:100%;min-height:50px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--ground);appearance:none;resize:none;display:block}
+.hint{font-size:14px;color:var(--ink-2)}
+.err{font-size:14px;color:var(--danger);font-weight:600}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts label{position:relative}
+.opts input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}
+.opts span{display:flex;align-items:center;min-height:44px;padding:0 15px;border:1px solid var(--line);border-radius:12px;font-size:15px}
+.opts input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--surface);font-weight:700}
+.opts input:focus-visible+span{outline:3px solid var(--link);outline-offset:2px}
+.attached{display:flex;align-items:center;gap:10px;padding:2px 2px 2px 14px;border:1px solid var(--line);border-radius:12px;font-size:14px}
+.attached span{flex:1;min-width:0}
+.toggle{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:700;font-size:15px}
+.toggle input{width:51px;height:31px;border-radius:16px;appearance:none;background:var(--line);position:relative;margin:0;flex:none;transition:background .15s}
+.toggle input::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+.toggle input:checked{background:var(--sign)}
+.toggle input:checked::after{transform:translateX(20px)}
+
+#toast{position:fixed;inset:auto auto calc(env(safe-area-inset-bottom) + 84px) 50%;transform:translateX(-50%);margin:0;border:0;width:max-content;max-width:calc(100vw - 32px);padding:6px 16px;min-height:48px;align-items:center;gap:14px;border-radius:12px;background:var(--toast);color:var(--on-toast);font-size:15px}
+#toast:popover-open{display:flex}
+#toast button{font-weight:700;min-height:44px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>いくとこ</h1>
+    <button class="ib" id="openSettings" type="button" aria-label="設定とバックアップ"><svg class="icon" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button>
+  </header>
+  <div id="notices"></div>
+  <div id="finder">
+    <div class="search">
+      <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input id="q" type="search" placeholder="名前・住所・メモで探す" aria-label="場所を探す" enterkeyhint="search" autocomplete="off">
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="種類で絞り込む"></div>
+  </div>
+  <div id="content"></div>
+</main>
+
+<button class="fab" id="add" type="button"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>場所を登録</button>
+
+<dialog id="detail" aria-label="場所の詳細"><div class="pad" id="detailBody"></div></dialog>
+
+<dialog id="edit" aria-labelledby="editTitle">
+  <form id="form" novalidate>
+    <div class="bar"><button type="button" id="editCancel">キャンセル</button><h2 id="editTitle"></h2><button type="submit">保存</button></div>
+    <div class="pad">
+      <div class="f">
+        <div class="two">
+          <button class="btn" type="button" id="paste"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M9 11h6M9 15h4"/></svg>貼り付け</button>
+          <button class="btn" type="button" id="here"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg><span>今いる場所</span></button>
+        </div>
+        <p class="hint">「貼り付け」は、コピーした住所や Google マップのリンクを自動で振り分けます。</p>
+        <p class="err" id="inputErr" role="alert" hidden></p>
+      </div>
+      <div class="f">
+        <label for="name">名前</label>
+        <input id="name" maxlength="100" placeholder="例：田中さんの家" autocomplete="off" enterkeyhint="next" aria-describedby="nameErr">
+        <p class="err" id="nameErr" role="alert" hidden></p>
+      </div>
+      <div class="f">
+        <label for="address">住所・店名・Google マップのリンク</label>
+        <textarea id="address" rows="2" maxlength="2000" placeholder="例：東京都千代田区丸の内1-9-1" autocomplete="off"></textarea>
+        <div class="attached" id="coordsRow" hidden><span id="coordsText"></span><button class="ib" type="button" id="coordsX" aria-label="位置を外す"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <div class="attached" id="urlRow" hidden><span>Google マップのリンク付き</span><button class="ib" type="button" id="urlX" aria-label="リンクを外す"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <p class="hint" id="destHint"></p>
+        <a class="btn" id="check" target="_blank" rel="noopener">地図で場所を確認</a>
+      </div>
+      <fieldset class="f"><legend>種類</legend><div class="opts" id="catOpts"></div></fieldset>
+      <fieldset class="f"><legend>移動手段</legend><div class="opts" id="modeOpts"></div></fieldset>
+      <label class="toggle">お気に入り（一番上に大きく表示）<input type="checkbox" role="switch" id="star"></label>
+      <div class="f">
+        <label for="memo">メモ</label>
+        <textarea id="memo" rows="2" maxlength="1000" placeholder="例：駐車場は裏側、部屋番号 203"></textarea>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settings" aria-labelledby="setTitle">
+  <div class="bar"><button type="button" tabindex="-1" aria-hidden="true" style="visibility:hidden">閉じる</button><h2 id="setTitle">設定</h2><button type="button" id="setClose">閉じる</button></div>
+  <div class="pad">
+    <fieldset class="f"><legend>新しく登録するときの移動手段</legend><div class="opts" id="defMode"></div></fieldset>
+    <div class="f">
+      <h3 style="font-size:14px">バックアップ</h3>
+      <p class="hint">登録した場所は、この iPhone の中だけに保存されます。機種変更や故障に備えて、ときどき「ファイル」や iCloud Drive に書き出してください。ファイルには住所がそのまま入ります。</p>
+      <p class="hint" id="lastBackup"></p>
+      <button class="btn" type="button" id="export">バックアップを書き出す</button>
+      <button class="btn" type="button" id="import">バックアップから読み込む</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" popover="manual" role="status"><span></span><button type="button" hidden></button></div>
+
+<script type="module">
+import { MODES, CATS, parseInput, destinationOf, routeUrl, placeUrl, cleanPlace, search, sortPlaces, makeBackup, mergeBackup } from "./logic.js";
+
+const $ = (id) => document.getElementById(id);
+const h = (tag, props = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k in el && k !== "role") el[k] = v;
+    else el.setAttribute(k, v);
+  }
+  el.append(...kids.filter((x) => x != null && x !== ""));
+  return el;
+};
+const PATHS = {
+  arrow: '<path d="M7 20v-7a3 3 0 0 1 3-3h4.500" stroke-width="3.200" stroke-linecap="butt"/><path d="M14 4.500l7 5.500-7 5.500z" fill="currentColor" stroke="none"/>',
+  pin: '<path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
+  more: '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>',
+  star: '<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/>',
+  driving: '<path d="M4 16v-3.500l2-5.500h12l2 5.500V16zM4 12.500h16M6 16v2.500M18 16v2.500"/>',
+  transit: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 14h.01M15 14h.01M8 17l-2 4M16 17l2 4"/>',
+  walking: '<circle cx="13" cy="4" r="1.500"/><path d="M12.500 8.500l-1 6 3 2.500 1 4.500M11.500 14.500L9 21.500M12.500 8.500L9 10l-1 3.500M12.500 8.500l2 3 3 1"/>',
+};
+const icon = (name, cls = "") => {
+  const t = document.createElement("template");
+  t.innerHTML = `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
+  return t.content.firstChild;
+};
+
+/* ---- 保存 ---- */
+const KEY = "ikutoko:places", PREF = "ikutoko:prefs";
+let places = [], prefs = { sort: "used", mode: "driving", backupAt: 0, installHidden: false };
+let loadProblem = "";
+
+function load() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(KEY);
+    places = raw ? JSON.parse(raw).map(cleanPlace).filter(Boolean) : [];
+  } catch {
+    places = [];
+    // 読めないデータは上書きで消さず、別名で残しておく
+    if (raw) { try { localStorage.setItem(`${KEY}:broken:${Date.now()}`, raw); } catch {} }
+    loadProblem = "保存データを読み取れませんでした。バックアップがあれば、右上の設定から読み込んでください。";
+  }
+  try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(PREF) || "{}") }; } catch {}
+}
+/** 保存できたときだけ画面の内容を差し替える */
+function commit(next) {
+  try { localStorage.setItem(KEY, JSON.stringify(next)); }
+  catch { toast("保存できませんでした。Safari のプライベートブラウズや空き容量を確認してください"); return false; }
+  places = next;
+  return true;
+}
+const savePrefs = () => { try { localStorage.setItem(PREF, JSON.stringify(prefs)); } catch {} };
+
+/* ---- 通知 ---- */
+let toastTimer;
+function toast(msg, action, fn) {
+  const t = $("toast"), b = t.querySelector("button");
+  t.firstChild.textContent = msg;
+  b.hidden = !action; b.textContent = action || "";
+  b.onclick = () => { t.hidePopover(); fn(); };
+  // 開き直して、ダイアログより手前に出す
+  if (t.matches(":popover-open")) t.hidePopover();
+  t.showPopover();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { if (t.matches(":popover-open")) t.hidePopover(); }, action ? 7000 : 3500);
+}
+
+/* ---- 一覧 ---- */
+let cat = "";
+const markUsed = (id) => commit(places.map((p) => (p.id === id ? { ...p, usedAt: Date.now() } : p)));
+const mapLink = (p, props, ...kids) =>
+  h("a", { href: routeUrl(p, props.mode), target: "_blank", rel: "noopener", onclick: () => markUsed(p.id), ...props }, ...kids);
+const goesToRoute = (p) => !!destinationOf(p);
+const openLabel = (p) => `${p.name}、${goesToRoute(p) ? "経路を" : "場所のページを"} Google マップで開く`;
+const moreBtn = (p) => h("button", { className: "ib", type: "button", "aria-label": `${p.name} の詳細`, onclick: () => openDetail(p.id) }, icon("more"));
+
+function signCard(p) {
+  return h("div", { className: "sign" },
+    mapLink(p, { "aria-label": openLabel(p) },
+      h("span", {}, h("b", { textContent: p.name }), h("small", { textContent: goesToRoute(p) ? MODES[p.mode] : "場所のページ" })),
+      icon(goesToRoute(p) ? "arrow" : "pin", "arrow")),
+    moreBtn(p));
+}
+function row(p) {
+  const route = goesToRoute(p);
+  return h("li", {},
+    mapLink(p, { "aria-label": openLabel(p) },
+      h("span", { className: route ? "plate" : "plate page" }, icon(route ? "arrow" : "pin")),
+      h("span", { className: "txt" }, h("b", { textContent: p.name }),
+        h("small", { textContent: [CATS[p.cat], p.address || p.memo.split("\n")[0]].filter(Boolean).join("・") }))),
+    moreBtn(p));
+}
+
+function render() {
+  const notices = [];
+  if (loadProblem) notices.push(h("div", { className: "notice", role: "alert" }, h("b", { textContent: "データを読み取れません" }), loadProblem));
+  const standalone = navigator.standalone === true || matchMedia("(display-mode:standalone)").matches;
+  if (!standalone && !prefs.installHidden) {
+    notices.push(h("div", { className: "notice" },
+      h("b", { textContent: "先にホーム画面へ追加してください" }),
+      "Safari の共有ボタン →「ホーム画面に追加」で、アプリのように使えます。Safari で登録した場所は、ホーム画面のアプリには引き継がれません。",
+      h("br"), h("button", { type: "button", textContent: "このまま Safari で使う", onclick: () => { prefs.installHidden = true; savePrefs(); render(); } })));
+  }
+  $("notices").replaceChildren(...notices);
+
+  $("finder").hidden = places.length === 0;
+  const used = Object.keys(CATS).filter((c) => places.some((p) => p.cat === c));
+  if (!used.includes(cat)) cat = "";
+  $("chips").hidden = used.length < 2;
+  if ($("chips").dataset.key !== `${used}|${cat}`) {
+    $("chips").dataset.key = `${used}|${cat}`;
+    const left = $("chips").scrollLeft;
+    $("chips").replaceChildren(...["", ...used].map((c) =>
+      h("button", { type: "button", className: "chip", "aria-pressed": String(c === cat), textContent: c ? CATS[c] : "すべて", onclick: () => { cat = c; render(); } })));
+    $("chips").scrollLeft = left;
+  }
+
+  const box = $("content");
+  if (!places.length) {
+    box.replaceChildren(h("div", { className: "empty" }, emptySign(), h("b", { textContent: "最初の行き先を登録しましょう" }),
+      "登録した場所をタップすると、Google マップで経路が開きます。"));
+    return;
+  }
+  const q = $("q").value;
+  const hits = sortPlaces(search(cat ? places.filter((p) => p.cat === cat) : places, q), prefs.sort);
+  if (!hits.length) {
+    box.replaceChildren(h("div", { className: "empty" }, h("b", { textContent: "見つかりませんでした" }), "別の言葉や種類で探してみてください。"));
+    return;
+  }
+  const stars = hits.filter((p) => p.star), rest = hits.filter((p) => !p.star);
+  const sort = h("select", { "aria-label": "並び順", onchange: (e) => { prefs.sort = e.target.value; savePrefs(); render(); } },
+    ...[["used", "最近使った順"], ["new", "新しく登録した順"], ["name", "名前順"]].map(([value, textContent]) => h("option", { value, textContent })));
+  sort.value = prefs.sort;
+  const parts = [];
+  if (stars.length) parts.push(h("div", { className: "sec" }, h("h2", { textContent: "お気に入り" }), rest.length ? "" : sort), h("div", { className: "signs" }, ...stars.map(signCard)));
+  if (rest.length) parts.push(h("div", { className: "sec" }, h("h2", { textContent: stars.length ? "そのほかの場所" : "登録した場所" }), sort), h("ul", { className: "list" }, ...rest.map(row)));
+  box.replaceChildren(...parts);
+}
+function emptySign() {
+  const s = icon("arrow");
+  s.style.cssText = "background:var(--sign);color:var(--on-sign);padding:18px";
+  return s;
+}
+
+/* ---- 詳細 ---- */
+function openDetail(id) {
+  const p = places.find((x) => x.id === id);
+  if (!p) return;
+  const close = () => $("detail").close();
+  const copyText = p.address || destinationOf(p) || p.url;
+  const starBtn = h("button", { type: "button", className: `ib${p.star ? " starred" : ""}`, "aria-label": "お気に入り", "aria-pressed": String(p.star),
+    onclick: () => { if (commit(places.map((x) => (x.id === id ? { ...x, star: !x.star, updatedAt: Date.now() } : x)))) { render(); openDetail(id); } } }, icon("star"));
+  const modes = Object.keys(MODES);
+  $("detailBody").replaceChildren(
+    h("div", { className: "head" }, h("div", {}, h("h2", { textContent: p.name }), h("p", { textContent: [CATS[p.cat], p.address].filter(Boolean).join("・") })), starBtn),
+    p.memo ? h("p", { className: "memo", textContent: p.memo }) : "",
+    goesToRoute(p)
+      ? h("div", { className: "three" }, ...modes.map((m) => mapLink(p, { mode: m, className: `btn${m === p.mode ? " go" : ""}`, "aria-label": `${MODES[m]}の経路を開く` }, icon(m), MODES[m])))
+      : h("p", { className: "hint", textContent: "リンクだけの登録なので、場所のページが開きます。編集で住所を入れると、経路を直接開けます。" }),
+    h("div", { className: "two" },
+      h("a", { className: "btn", href: placeUrl(p), target: "_blank", rel: "noopener" }, "場所を見る"),
+      h("button", { className: "btn", type: "button", textContent: p.address ? "住所をコピー" : "行き先をコピー", onclick: async () => {
+        try { await navigator.clipboard.writeText(copyText); toast("コピーしました"); } catch { toast("コピーできませんでした"); }
+      } }),
+      h("button", { className: "btn", type: "button", textContent: "編集", onclick: () => { close(); openEdit(p); } }),
+      h("button", { className: "btn danger", type: "button", textContent: "削除", onclick: () => {
+        if (!commit(places.filter((x) => x.id !== id))) return;
+        close(); render();
+        toast(`「${p.name}」を削除しました`, "元に戻す", () => { if (commit([...places.filter((x) => x.id !== id), p])) render(); });
+      } })),
+    h("button", { className: "btn", type: "button", textContent: "閉じる", onclick: close }));
+  if (!$("detail").open) $("detail").showModal();
+}
+
+/* ---- 登録・編集 ---- */
+let draft = null, initial = "", locating = 0;
+const radios = (box, name, items, onchange) => box.replaceChildren(...Object.entries(items).map(([value, label]) =>
+  h("label", {}, h("input", { type: "radio", name, value, onchange: onchange || (() => {}) }), h("span", { textContent: label }))));
+const pick = (name, v) => { document.querySelector(`input[name=${name}][value=${v}]`).checked = true; };
+const picked = (name) => document.querySelector(`input[name=${name}]:checked`).value;
+radios($("catOpts"), "cat", CATS);
+radios($("modeOpts"), "mode", MODES);
+radios($("defMode"), "defmode", MODES, (e) => { prefs.mode = e.target.value; savePrefs(); });
+
+const readForm = () => ({ ...draft, name: $("name").value.trim(), address: $("address").value.trim(), cat: picked("cat"), mode: picked("mode"), star: $("star").checked, memo: $("memo").value.trim() });
+const showErr = (id, msg) => { $(id).textContent = msg; $(id).hidden = !msg; };
+
+function openEdit(p) {
+  draft = p ? { ...p } : { id: "", url: "", coords: null };
+  $("editTitle").textContent = p ? "場所を編集" : "場所を登録";
+  $("name").value = p?.name || ""; $("address").value = p?.address || ""; $("memo").value = p?.memo || "";
+  $("star").checked = !!p?.star;
+  pick("cat", p?.cat || cat || "shop"); pick("mode", p?.mode || prefs.mode);
+  showErr("nameErr", ""); showErr("inputErr", "");
+  setLocating(false);
+  refreshDest();
+  initial = JSON.stringify(readForm());
+  $("edit").showModal();
+  $("edit").scrollTop = 0;
+}
+function refreshDest(note = "") {
+  const f = readForm();
+  $("coordsRow").hidden = !f.coords;
+  if (f.coords) $("coordsText").textContent = note || `行き先の位置：${f.coords.lat.toFixed(5)}, ${f.coords.lng.toFixed(5)}`;
+  $("urlRow").hidden = !f.url;
+  $("destHint").textContent = f.coords ? "経路は、上の位置に向かって開きます。"
+    : f.address ? "経路は、この住所・店名に向かって開きます。"
+    : f.url ? "リンクだけだと場所のページが開きます。住所も入れると、経路を直接開けます。"
+    : "空欄なら、上の「名前」で検索して経路を開きます。";
+  const url = f.coords || f.address ? placeUrl({ ...f, url: "" }) : placeUrl(f);
+  $("check").hidden = !url;
+  if (url) $("check").href = url;
+}
+/** 貼り付けた内容を項目へ。入力済みの名前は残す */
+function applyText(text) {
+  const r = parseInput(text);
+  showErr("inputErr", r.unknownUrl ? "Google マップのリンクではないため、リンクは登録できません。住所を貼り付けてください。" : "");
+  if (!r.url && !r.coords && !r.address && !r.name) return false;
+  // 別の場所を貼り直したときに、前の位置やリンクが残らないようにする
+  draft.url = r.url || ""; draft.coords = r.coords || null;
+  // 名前が入力済みなら、店名は行き先のほうに入れる
+  const hasName = !!$("name").value.trim();
+  $("address").value = r.address || (hasName && !r.coords && !r.url && r.name) || "";
+  if (!hasName && r.name) $("name").value = r.name;
+  showErr("nameErr", "");
+  refreshDest();
+  return true;
+}
+$("paste").addEventListener("click", async () => {
+  let text;
+  try { text = await navigator.clipboard.readText(); }
+  catch { showErr("inputErr", "貼り付けできませんでした。下の住所欄を長押しして「ペースト」してください。"); return; }
+  if (!text.trim()) showErr("inputErr", "コピーされた文字がありません。先に住所やリンクをコピーしてください。");
+  else if (applyText(text) && !$("name").value) $("name").focus();
+});
+// 住所欄にリンクや座標が入ったら振り分ける。ふつうの文字はそのまま入力させる
+$("address").addEventListener("input", () => {
+  const v = $("address").value;
+  const r = parseInput(v);
+  if (r.url || (r.coords && !r.name && !r.address)) applyText(v);
+  else { showErr("inputErr", r.unknownUrl ? "Google マップのリンクではないようです。住所を入れてください。" : ""); refreshDest(); }
+});
+$("name").addEventListener("input", () => { showErr("nameErr", ""); refreshDest(); });
+$("coordsX").addEventListener("click", () => { draft.coords = null; refreshDest(); });
+$("urlX").addEventListener("click", () => { draft.url = ""; refreshDest(); });
+
+function setLocating(on) {
+  // 番号を進めて、閉じた後などに遅れて届いた位置を無視する
+  locating++;
+  $("here").disabled = on;
+  $("here").querySelector("span").textContent = on ? "測位中…" : "今いる場所";
+  return locating;
+}
+$("here").addEventListener("click", () => {
+  showErr("inputErr", "");
+  if (!navigator.geolocation) { showErr("inputErr", "この端末では位置情報を使えません。"); return; }
+  const n = setLocating(true);
+  navigator.geolocation.getCurrentPosition((pos) => {
+    if (n !== locating) return;
+    setLocating(false);
+    const { latitude, longitude, accuracy } = pos.coords;
+    draft.coords = { lat: +latitude.toFixed(6), lng: +longitude.toFixed(6) };
+    draft.url = "";
+    refreshDest(`今いる場所（誤差 約${Math.round(accuracy)}m）`);
+    if (accuracy > 100) showErr("inputErr", "誤差が大きめです。屋外でもう一度押すか、「地図で場所を確認」で確かめてください。");
+    if (!$("name").value) $("name").focus();
+  }, (e) => {
+    if (n !== locating) return;
+    setLocating(false);
+    showErr("inputErr", e.code === 1 ? "位置情報が許可されていません。iPhone の「設定」→「プライバシーとセキュリティ」→「位置情報サービス」→「Safari の Web サイト」で許可してください。"
+      : "位置を取得できませんでした。電波の良い場所でもう一度お試しください。");
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+});
+
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const f = readForm(), now = Date.now(), isNew = !f.id;
+  if (!f.name) { showErr("nameErr", "名前を入れてください"); $("name").focus(); return; }
+  const p = cleanPlace({ ...f, id: f.id || (crypto.randomUUID?.() ?? `${now}-${Math.random()}`), createdAt: f.createdAt || now, updatedAt: now });
+  if (!commit(isNew ? [...places, p] : places.map((x) => (x.id === p.id ? p : x)))) return;
+  closeEdit();
+  if (isNew) {
+    // 絞り込み中でも、登録した場所が必ず見えるようにする
+    $("q").value = ""; if (cat && cat !== p.cat) cat = "";
+    navigator.storage?.persist?.().catch(() => {});
+  }
+  render();
+  toast(isNew ? `「${p.name}」を登録しました` : "保存しました");
+});
+function closeEdit() { setLocating(false); $("edit").close(); }
+function cancelEdit() { if (JSON.stringify(readForm()) === initial || confirm("入力した内容を破棄しますか？")) closeEdit(); }
+$("editCancel").addEventListener("click", cancelEdit);
+$("edit").addEventListener("cancel", (e) => { e.preventDefault(); cancelEdit(); });
+
+/* ---- 設定・バックアップ ---- */
+function showBackupDate() {
+  $("lastBackup").textContent = prefs.backupAt ? `前回の書き出し：${new Date(prefs.backupAt).toLocaleDateString("ja-JP")}` : "まだ書き出していません。";
+  $("export").disabled = !places.length;
+  $("export").style.opacity = places.length ? "" : ".5";
+}
+$("openSettings").addEventListener("click", () => { pick("defmode", prefs.mode); showBackupDate(); $("settings").showModal(); });
+$("setClose").addEventListener("click", () => $("settings").close());
+$("export").addEventListener("click", async () => {
+  const d = new Date(), pad = (n) => String(n).padStart(2, "0");
+  const file = new File([makeBackup(places, d)], `ikutoko-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`, { type: "application/json" });
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+    else {
+      const url = URL.createObjectURL(file);
+      h("a", { href: url, download: file.name }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") toast("書き出せませんでした");
+    return;
+  }
+  prefs.backupAt = Date.now(); savePrefs(); showBackupDate();
+  toast("書き出しました");
+});
+$("import").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async () => {
+  const f = $("file").files[0];
+  $("file").value = "";
+  if (!f) return;
+  try {
+    const r = mergeBackup(places, await f.text());
+    if (!commit(r.places)) return;
+    loadProblem = "";
+    render(); showBackupDate();
+    toast(r.added || r.updated ? `${r.added}件を追加、${r.updated}件を更新しました` : "新しく取り込む場所はありませんでした");
+  } catch (e) { toast(e.message); }
+});
+
+/* ---- 共通 ---- */
+for (const id of ["detail", "settings"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).close(); });
+$("add").addEventListener("click", () => openEdit());
+$("q").addEventListener("input", render);
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) $("q").blur(); });
+// Google マップから戻ったときに「最近使った順」を反映する
+document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+addEventListener("storage", (e) => { if (e.key === KEY) { load(); render(); } });
+
+load();
+render();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
