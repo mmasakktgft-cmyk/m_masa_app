@@ -5,7 +5,7 @@
 仕様は [docs/SPEC.md](docs/SPEC.md) を参照。
 
 > 同じリポジトリの [`meal-app/`](meal-app/README.md) には、別アプリの食事管理アプリ「ごはん記録」がある（claude.ai 上で公開）。
-> [`ikutoko/`](ikutoko/index.html) には、行き先を登録して Google マップの経路を開くアプリ「いくとこ」がある（ビルド不要。GitHub Pages の `/ikutoko/` で公開。登録データは端末内だけに保存）。
+> [`ikutoko/`](ikutoko/README.md) には、行き先を登録して Google マップの経路を開くアプリ「いくとこ」がある（ビルド不要。GitHub Pages の `/ikutoko/` で公開。登録データは端末内だけに保存）。
 
 ## 開発
 

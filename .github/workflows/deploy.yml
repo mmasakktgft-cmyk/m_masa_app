@@ -44,7 +44,7 @@ jobs:
           cp -r dist site/ap-prep
           cp -r camp-note site/camp-note
           cp -r ikutoko site/ikutoko
-          rm site/ikutoko/logic.test.mjs
+          rm site/ikutoko/logic.test.mjs site/ikutoko/README.md
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

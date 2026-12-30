@@ -1,8 +1,24 @@
 // 画面に依存しない処理（リンクの読み取り・Google マップの URL 作成・検索・バックアップ）。
 // テストは logic.test.mjs（node --test ikutoko/logic.test.mjs）。
 
-export const MODES = { driving: "車", transit: "電車・バス", walking: "徒歩" };
-export const CATS = { shop: "お店", friend: "友だち", outing: "おでかけ", life: "暮らし", other: "その他" };
+// マスタ。並び順は配列の順。場所（places）からは id だけで参照し、名前は持たせない。
+// データの構造は README.md の ER 図を参照。
+export const CATEGORIES = [
+  { id: "food", name: "ごはん" },
+  { id: "shop", name: "お店" },
+  { id: "friend", name: "友だち" },
+  { id: "outing", name: "おでかけ" },
+  { id: "life", name: "暮らし" },
+  { id: "other", name: "その他" },
+];
+export const TRAVEL_MODES = [
+  { id: "driving", name: "車" },
+  { id: "transit", name: "電車・バス" },
+  { id: "walking", name: "徒歩" },
+];
+const has = (table, id) => table.some((r) => r.id === id);
+export const nameOf = (table, id) => table.find((r) => r.id === id)?.name ?? "";
+export const hasPosition = (p) => p.latitude != null && p.longitude != null;
 export const APP_ID = "ikutoko";
 
 const str = (v, max = 500) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -79,17 +95,17 @@ export function parseInput(input) {
 
 /** 経路の行き先に使う文字。リンクしか無いときは空 */
 export function destinationOf(p) {
-  if (p.coords) return `${p.coords.lat},${p.coords.lng}`;
+  if (hasPosition(p)) return `${p.latitude},${p.longitude}`;
   if (p.address) return p.address;
   return p.url ? "" : p.name || "";
 }
 
 /** タップで開く URL。行き先が分かれば経路の確認画面、リンクだけなら場所のページ */
-export function routeUrl(p, mode = p.mode) {
+export function routeUrl(p, mode = p.travelModeId) {
   const d = destinationOf(p);
   if (!d) return p.url || "";
   return "https://www.google.com/maps/dir/?" +
-    new URLSearchParams({ api: "1", destination: d, travelmode: MODES[mode] ? mode : "driving" });
+    new URLSearchParams({ api: "1", destination: d, travelmode: has(TRAVEL_MODES, mode) ? mode : "driving" });
 }
 
 export function placeUrl(p) {
@@ -98,24 +114,35 @@ export function placeUrl(p) {
   return d ? "https://www.google.com/maps/search/?" + new URLSearchParams({ api: "1", query: d }) : "";
 }
 
-/** 保存データやバックアップを信用せず、決まった形に直す。名前が無いものは null */
+/**
+ * places の1行を決まった形に直す（保存データやバックアップは信用しない）。
+ * 主キーか名前が無ければ null。マスタに無い id は既定値に、緯度・経度は両方そろうときだけ残す。
+ */
 export function cleanPlace(o) {
   if (!o || typeof o !== "object") return null;
   const name = str(o.name, 100);
   const id = str(o.id, 64);
   if (!name || !id) return null;
-  const c = o.coords;
+  const c = typeof o.latitude === "number" && typeof o.longitude === "number" ? toCoords(o.latitude, o.longitude) : null;
   return {
     id, name,
     address: str(o.address, 300),
     url: isGoogleMapsUrl(o.url) ? o.url : "",
-    coords: c && typeof c.lat === "number" && typeof c.lng === "number" ? toCoords(c.lat, c.lng) : null,
-    cat: Object.hasOwn(CATS, o.cat) ? o.cat : "other",
-    mode: Object.hasOwn(MODES, o.mode) ? o.mode : "driving",
+    latitude: c ? c.lat : null,
+    longitude: c ? c.lng : null,
+    categoryId: has(CATEGORIES, o.categoryId) ? o.categoryId : "other",
+    travelModeId: has(TRAVEL_MODES, o.travelModeId) ? o.travelModeId : "driving",
     memo: str(o.memo, 1000),
-    star: o.star === true,
-    createdAt: time(o.createdAt), updatedAt: time(o.updatedAt), usedAt: time(o.usedAt),
+    isFavorite: o.isFavorite === true,
+    createdAt: time(o.createdAt), updatedAt: time(o.updatedAt), lastOpenedAt: time(o.lastOpenedAt),
   };
+}
+
+/** places 全体を直す。主キー（id）の重複は最初の1件だけ残す */
+export function cleanPlaces(rows) {
+  const map = new Map();
+  for (const p of rows.map(cleanPlace)) if (p && !map.has(p.id)) map.set(p.id, p);
+  return [...map.values()];
 }
 
 const fold = (s) =>
@@ -125,7 +152,7 @@ const fold = (s) =>
 export function search(places, query) {
   const words = fold(query || "").split(/\s+/).filter(Boolean);
   return places.filter((p) => {
-    const t = fold(`${p.name} ${p.address} ${p.memo} ${CATS[p.cat]}`);
+    const t = fold(`${p.name} ${p.address} ${p.memo} ${nameOf(CATEGORIES, p.categoryId)}`);
     return words.every((w) => t.includes(w));
   });
 }
@@ -135,7 +162,7 @@ export function sortPlaces(places, by) {
     ? (a, b) => a.name.localeCompare(b.name, "ja")
     : by === "new"
       ? (a, b) => b.createdAt - a.createdAt
-      : (a, b) => Math.max(b.usedAt, b.createdAt) - Math.max(a.usedAt, a.createdAt);
+      : (a, b) => Math.max(b.lastOpenedAt, b.createdAt) - Math.max(a.lastOpenedAt, a.createdAt);
   return [...places].sort(f);
 }
 
@@ -152,9 +179,7 @@ export function mergeBackup(current, text) {
   }
   const map = new Map(current.map((p) => [p.id, p]));
   let added = 0, updated = 0;
-  for (const raw of d.places) {
-    const p = cleanPlace(raw);
-    if (!p) continue;
+  for (const p of cleanPlaces(d.places)) {
     const old = map.get(p.id);
     if (!old) added++;
     else if (p.updatedAt > old.updatedAt) updated++;

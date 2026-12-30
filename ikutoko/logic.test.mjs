@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseInput, isGoogleMapsUrl, routeUrl, placeUrl, cleanPlace, search, sortPlaces, makeBackup, mergeBackup } from "./logic.js";
+import { parseInput, isGoogleMapsUrl, routeUrl, placeUrl, cleanPlace, cleanPlaces, CATEGORIES, search, sortPlaces, makeBackup, mergeBackup } from "./logic.js";
 
 const P = (o) => cleanPlace({ id: "a", name: "x", ...o });
 const q = (u) => Object.fromEntries(new URL(u).searchParams);
@@ -36,9 +36,9 @@ test("座標・住所・無関係なリンク", () => {
 
 test("経路の行き先は 座標 → 住所 → リンク → 名前 の順", () => {
   const url = "https://maps.app.goo.gl/a";
-  assert.deepEqual(q(routeUrl(P({ coords: { lat: 35.5, lng: 139.5 }, address: "住所", url }))), { api: "1", destination: "35.5,139.5", travelmode: "driving" });
-  assert.equal(q(routeUrl(P({ address: "東京都 1&2 #3", url, mode: "transit" }))).destination, "東京都 1&2 #3");
-  assert.equal(q(routeUrl(P({ mode: "transit" }))).travelmode, "transit");
+  assert.deepEqual(q(routeUrl(P({ latitude: 35.5, longitude: 139.5, address: "住所", url }))), { api: "1", destination: "35.5,139.5", travelmode: "driving" });
+  assert.equal(q(routeUrl(P({ address: "東京都 1&2 #3", url, travelModeId: "transit" }))).destination, "東京都 1&2 #3");
+  assert.equal(q(routeUrl(P({ travelModeId: "transit" }))).travelmode, "transit");
   assert.equal(routeUrl(P({ url })), url);
   assert.equal(q(routeUrl(P({ name: "東京タワー" }))).destination, "東京タワー");
   assert.equal(q(placeUrl(P({ name: "東京タワー" }))).query, "東京タワー");
@@ -47,8 +47,8 @@ test("経路の行き先は 座標 → 住所 → リンク → 名前 の順", 
 test("壊れた値や危険なリンクは取り除く", () => {
   assert.equal(cleanPlace(null), null);
   assert.equal(cleanPlace({ id: "a" }), null);
-  const p = P({ url: "javascript:alert(1)", cat: "constructor", mode: "zz", coords: { lat: 999, lng: 0 }, star: "yes" });
-  assert.deepEqual([p.url, p.cat, p.mode, p.coords, p.star], ["", "other", "driving", null, false]);
+  const p = P({ url: "javascript:alert(1)", categoryId: "constructor", travelModeId: "zz", latitude: 999, longitude: 0, isFavorite: "yes" });
+  assert.deepEqual([p.url, p.categoryId, p.travelModeId, p.latitude, p.longitude, p.isFavorite], ["", "other", "driving", null, null, false]);
 });
 
 test("検索はかな・カナ・全角半角を区別しない", () => {
@@ -59,7 +59,7 @@ test("検索はかな・カナ・全角半角を区別しない", () => {
 });
 
 test("並び順", () => {
-  const list = [P({ id: "1", name: "い", createdAt: 1, usedAt: 9 }), P({ id: "2", name: "あ", createdAt: 5 })];
+  const list = [P({ id: "1", name: "い", createdAt: 1, lastOpenedAt: 9 }), P({ id: "2", name: "あ", createdAt: 5 })];
   const ids = (by) => sortPlaces(list, by).map((p) => p.id).join("");
   assert.deepEqual([ids("used"), ids("new"), ids("name")], ["12", "21", "21"]);
 });
@@ -72,4 +72,14 @@ test("バックアップは往復でき、新しいほうを残す", () => {
   assert.deepEqual([r.added, r.updated], [0, 1]);
   assert.throws(() => mergeBackup([], "{}"), /バックアップではありません/);
   assert.throws(() => mergeBackup([], "x"), /読み取れません/);
+});
+
+test("データの整合性：主キーは一意、緯度・経度は片方だけでは持たない、名前はマスタだけが持つ", () => {
+  assert.deepEqual(cleanPlaces([{ id: "1", name: "A" }, { id: "1", name: "B" }, null]).map((p) => p.name), ["A"]);
+  assert.equal(P({ latitude: 35.5 }).latitude, null);
+  assert.equal(new Set(CATEGORIES.map((c) => c.id)).size, CATEGORIES.length);
+  const p = P({ categoryId: "food" });
+  assert.equal(p.categoryId, "food");
+  assert.ok(!JSON.stringify(p).includes("ごはん"));
+  assert.equal(search([p], "ごはん").length, 1);
 });
