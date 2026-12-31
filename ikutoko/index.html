@@ -291,7 +291,7 @@ setTimeout(() => {
 }, 12000);
 </script>
 <script type="module">
-import { CATEGORIES, TRAVEL_MODES, nameOf, hasPosition, parseInput, destinationOf, routeUrl, placeUrl, cleanPlace, cleanPlaces, search, sortPlaces, makeBackup, mergeBackup } from "./logic.js";
+import { CATEGORIES, TRAVEL_MODES, nameOf, hasPosition, parseInput, destinationText, destinationOf, routeUrl, placeUrl, cleanPlace, cleanPlaces, search, sortPlaces, makeBackup, mergeBackup } from "./logic.js";
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => {
@@ -543,18 +543,14 @@ function refreshDest(note = "") {
   if (url) $("check").href = url;
 }
 const setPosition = (c) => { draft.latitude = c ? c.lat : null; draft.longitude = c ? c.lng : null; };
-/** 貼り付けた内容を項目へ。入力済みの名前は残す */
+/** 貼り付けた内容を行き先へ。名前は利用者が決めるものなので、ここでは触らない */
 function applyText(text) {
   const r = parseInput(text);
   showErr("inputErr", r.unknownUrl ? "Google マップのリンクではないため、リンクは登録できません。住所を貼り付けてください。" : "");
   if (!r.url && !r.coords && !r.address && !r.name) return false;
   // 別の場所を貼り直したときに、前の位置やリンクが残らないようにする
   draft.url = r.url || ""; setPosition(r.coords);
-  // 名前が入力済みなら、店名は行き先のほうに入れる
-  const hasName = !!$("name").value.trim();
-  $("address").value = r.address || (hasName && !r.coords && !r.url && r.name) || "";
-  if (!hasName && r.name) $("name").value = r.name;
-  nameError("");
+  $("address").value = destinationText(text);
   if (!r.unknownUrl) showErr("inputErr", "✓ 行き先を読み取りました", true);
   refreshDest();
   return true;

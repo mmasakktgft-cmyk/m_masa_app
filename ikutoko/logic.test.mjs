@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseInput, isGoogleMapsUrl, routeUrl, placeUrl, cleanPlace, cleanPlaces, CATEGORIES, search, sortPlaces, makeBackup, mergeBackup } from "./logic.js";
+import { parseInput, destinationText, isGoogleMapsUrl, routeUrl, placeUrl, cleanPlace, cleanPlaces, CATEGORIES, search, sortPlaces, makeBackup, mergeBackup } from "./logic.js";
 
 const P = (o) => cleanPlace({ id: "a", name: "x", ...o });
 const q = (u) => Object.fromEntries(new URL(u).searchParams);
@@ -82,4 +82,17 @@ test("データの整合性：主キーは一意、緯度・経度は片方だ�
   assert.equal(p.categoryId, "food");
   assert.ok(!JSON.stringify(p).includes("ごはん"));
   assert.equal(search([p], "ごはん").length, 1);
+});
+
+test("貼り付けた文字は行き先欄に入る", () => {
+  const link = "https://maps.app.goo.gl/a";
+  for (const [input, want] of [
+    ["名古屋市中区栄1-2-3", "名古屋市中区栄1-2-3"],
+    ["愛知県名古屋市中区栄1-2-3\nさかえビル 3階", "愛知県名古屋市中区栄1-2-3 さかえビル 3階"],
+    ["東京タワー", "東京タワー"],
+    [`喫茶まる\n名古屋市中区栄1-2-3\n${link}`, "名古屋市中区栄1-2-3"],
+    [`喫茶まる\n${link}`, ""],
+    [link, ""],
+    ["35.5, 139.5", ""],
+  ]) assert.equal(destinationText(input), want, input);
 });
