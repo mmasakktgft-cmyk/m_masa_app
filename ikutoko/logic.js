@@ -63,7 +63,8 @@ function readMapsUrl(raw) {
 }
 
 const looksLikeAddress = (s) =>
-  /^(日本、)?\s*〒?\s*\d{3}-\d{4}/.test(s) || /^(日本、)?\s*(東京都|北海道|(京都|大阪)府|.{2,3}県)/.test(s);
+  /^(日本、)?\s*〒?\s*\d{3}-\d{4}/.test(s) || /^(日本、)?\s*(東京都|北海道|(京都|大阪)府|.{2,3}県)/.test(s) ||
+  /[市区町村郡].*[0-9０-９一二三四五六七八九十]/.test(s);
 
 /**
  * 貼り付けられた文字（住所・店名・Google マップの共有文・リンク・座標）を項目に振り分ける。
@@ -91,6 +92,17 @@ export function parseInput(input) {
     else out.name ||= line;
   }
   return out;
+}
+
+/**
+ * 貼り付けた文字のうち、行き先欄に入れる分。ふつうの文字は貼り付けたまま（改行は空白に）入れる。
+ * リンクだけで位置が分からないとき店名は入れない（同じ名前の別の店へ案内しないよう、リンクを優先する）。
+ */
+export function destinationText(input) {
+  const r = parseInput(input);
+  if (r.url) return r.address || (r.coords && r.name) || "";
+  if (r.coords && !r.address && !r.name) return "";
+  return (input || "").replace(/https?:\/\/[^\s<>"「」]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
 /** 経路の行き先に使う文字。リンクしか無いときは空 */
