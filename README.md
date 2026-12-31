@@ -6,6 +6,7 @@
 
 > 同じリポジトリの [`meal-app/`](meal-app/README.md) には、別アプリの食事管理アプリ「ごはん記録」がある（claude.ai 上で公開）。
 > [`ikutoko/`](ikutoko/README.md) には、行き先を登録して Google マップの経路を開くアプリ「いくとこ」がある（ビルド不要。GitHub Pages の `/ikutoko/` で公開。登録データは端末内だけに保存）。
+> [`shibaraku/`](shibaraku/DESIGN.md) には、運動の動画を毎日1本出し、相棒の柴犬が育つアプリ「しばらく」がある（ビルド不要。記録は端末内だけに保存）。
 
 ## 開発
 

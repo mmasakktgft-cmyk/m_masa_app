@@ -1,0 +1,17 @@
+{
+  "name": "しばらく",
+  "short_name": "しばらく",
+  "description": "相棒の柴犬と、毎日30秒から始める運動",
+  "lang": "ja",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#ece8d9",
+  "background_color": "#ece8d9",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

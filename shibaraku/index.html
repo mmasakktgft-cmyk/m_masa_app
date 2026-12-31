@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ece8d9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="しばらく">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>しばらく</title>
+<style>
+/* 相棒のドット絵と同じ色だけを使う。赤（バンダナの色）は「できた」など、その画面で一番押してほしい所だけ */
+:root{color-scheme:light;--ground:#ece8d9;--card:#fbf8ee;--ink:#3b2a20;--sub:#6d5b4c;--line:#cfc7ae;--red:#a83827;--green:#4c6a58;--tabs:58px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.65 "Hiragino Sans","Noto Sans JP","Noto Sans CJK JP",sans-serif}
+main{max-width:480px;margin:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 90px)}
+main.acting{padding-bottom:calc(env(safe-area-inset-bottom) + 170px)}
+h1{font-size:24px;line-height:1.4;margin:0 0 12px}h2{font-size:16px;margin:28px 0 8px}p{margin:0 0 10px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.btn{display:block;width:100%;min-height:48px;padding:10px 14px;border:2px solid var(--ink);border-radius:4px;background:var(--card);font-weight:700;text-align:center;text-decoration:none;color:var(--ink)}
+.btn:active{transform:translateY(2px)}
+.btn.main{background:var(--red);border-color:var(--ink);color:#fff}
+.btn[aria-pressed=true]{background:var(--ink);color:#fff}
+.sub{color:var(--sub);font-size:14px}
+.stack{display:grid;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:14px}
+.notice{border:2px solid var(--ink);margin-bottom:14px;font-size:15px}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated}
+.big canvas{width:336px;max-width:100%;margin:auto}
+.big{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 0 0;overflow:hidden}
+
+.mate{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:12px}
+.mate canvas{width:168px;flex:none}
+.mate p{margin:0;font-weight:700;line-height:1.45}
+.goal{font-size:28px;font-weight:800;line-height:1.35;margin:0 0 10px}
+.frame{background:var(--card);border:1px solid var(--line);margin-bottom:10px}
+.frame iframe{display:block;width:100%;height:min(640px,calc(100dvh - 330px));min-height:400px;border:0}
+.act{position:fixed;left:0;right:0;bottom:calc(var(--tabs) + env(safe-area-inset-bottom));background:var(--ground);border-top:1px solid var(--line);z-index:2}
+.act div{max-width:480px;margin:auto;padding:10px 16px;display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.act .main{font-size:20px;min-height:58px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--ink);padding-bottom:env(safe-area-inset-bottom);z-index:3}
+nav div{max-width:480px;margin:auto;display:grid;grid-template-columns:repeat(3,1fr)}
+nav button{height:56px;border:0;background:none;font-weight:700;color:var(--sub)}
+nav button[aria-current=page]{color:var(--ink);box-shadow:inset 0 4px var(--red)}
+.say{font-size:19px;font-weight:700;margin:16px 0 4px}
+.total{font-size:36px;font-weight:800;line-height:1.3;margin:0}
+.up{background:var(--ink);color:#fff;padding:8px 14px;font-weight:700;margin:0}
+
+ul{list-style:none;margin:0;padding:0}
+.rows li{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:10px 0}
+.rows li:last-child{border-bottom:1px solid var(--line)}
+.rows .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.rows .t b,.rows .t span{display:block}
+.mini{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--sub);border-radius:4px;background:var(--card);font-size:14px;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 4px;text-align:center;font-size:13px}
+.stats b{display:block;font-size:26px;line-height:1.3}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:14px}
+.cal span{display:grid;place-items:center;height:38px;border-radius:4px}
+.cal .w{height:24px;color:var(--sub);font-size:12px}
+.cal .on{background:var(--green);color:#fff;font-weight:700}
+.cal .now{box-shadow:inset 0 0 0 2px var(--ink)}
+.month{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.story{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.story li{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:6px 6px 8px;font-size:13px;line-height:1.5}
+.story canvas{width:100%;margin-bottom:4px}
+label{display:block;font-size:14px;color:var(--sub);margin:10px 0 4px}
+input[type=text],input[type=url]{width:100%;height:48px;padding:0 12px;border:1px solid var(--sub);border-radius:4px;background:#fff}
+.err{color:var(--red);font-weight:700;margin:8px 0 0}
+.err:empty{display:none}
+dialog{width:min(448px,calc(100vw - 24px));max-height:85dvh;overflow:auto;border:2px solid var(--ink);border-radius:4px;background:var(--ground);color:var(--ink);padding:18px}
+dialog::backdrop{background:rgb(59 42 32/.55)}
+dialog h2{margin:0 0 10px;font-size:19px}dialog h3{font-size:16px;margin:20px 0 6px}
+#toast{position:fixed;inset:calc(env(safe-area-inset-top) + 12px) 16px auto;width:auto;max-width:448px;margin:0 auto;border:0;border-radius:4px;background:var(--ink);color:#fff;padding:12px 16px;font-size:15px}
+</style>
+</head>
+<body>
+<main id="main"></main>
+<div class="act" id="act" hidden><div><button class="btn" id="hard" type="button">きつかった</button><button class="btn main" id="done" type="button">できた</button></div></div>
+<nav aria-label="画面の切り替え"><div>
+  <button type="button" data-tab="today">きょう</button><button type="button" data-tab="videos">動画</button><button type="button" data-tab="log">あしあと</button>
+</div></nav>
+<dialog id="dlg"></dialog>
+<div id="toast" popover="manual" role="status"></div>
+<input type="file" id="file" accept="application/json,.json" hidden>
+
+<script type="module">
+import * as L from "./logic.js";
+import { PALETTE, SCENE_W, SCENE_H, scene } from "./art/sprites.js";
+
+const $ = (id) => document.getElementById(id);
+/** 要素を作る。文字は必ずテキストとして入れる（HTML としては扱わない） */
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("aria-") || k === "for") e.setAttribute(k, v);
+    else e[k] = v;
+  }
+  e.append(...kids.flat().filter((x) => x != null && x !== false));
+  return e;
+}
+const btn = (text, onclick, cls = "") => h("button", { type: "button", class: `btn ${cls}`, onclick }, text);
+const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+
+/* ---- 保存 ---- */
+const KEY = "shibaraku:data", SWAP = "shibaraku:swap";
+let data = L.emptyData(), loadProblem = false;
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); data = raw ? L.cleanData(JSON.parse(raw)) : L.emptyData(); }
+  catch {
+    data = L.emptyData(); loadProblem = true;
+    // 読めないデータは上書きで消さず、別名で残しておく
+    if (raw) { try { localStorage.setItem(`${KEY}:broken:${Date.now()}`, raw); } catch {} }
+  }
+}
+/** 保存できたときだけ画面の内容を差し替える */
+function commit(next) {
+  try { localStorage.setItem(KEY, JSON.stringify(next)); }
+  catch { toast("保存できませんでした。iPhone の空き容量や、プライベートブラウズでないかを確認してください"); return false; }
+  data = next;
+  return true;
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  if (t.matches(":popover-open")) t.hidePopover();
+  t.showPopover();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.matches(":popover-open") && t.hidePopover(), 3500);
+}
+
+/* ---- 相棒の絵 ---- */
+function draw(cv, level, opt) {
+  const g = cv.getContext("2d");
+  g.clearRect(0, 0, SCENE_W, SCENE_H);
+  scene(level, opt).forEach((r, y) => r.forEach((ch, x) => { if (ch !== ".") { g.fillStyle = PALETTE[ch]; g.fillRect(x, y, 1, 1); } }));
+}
+function art(level, { mountains = 0, live = false } = {}) {
+  const cv = h("canvas", { width: SCENE_W, height: SCENE_H, role: "img", "aria-label": `相棒の柴犬：${L.STORY[level]}` });
+  draw(cv, level, { mountains });
+  if (live) { cv.dataset.level = level; cv.dataset.mountains = mountains; }
+  return cv;
+}
+// たまにまばたきする。動きを減らす設定のときは止めたまま
+setInterval(() => {
+  if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const cv of document.querySelectorAll("canvas[data-level]")) {
+    const level = +cv.dataset.level, mountains = +cv.dataset.mountains;
+    draw(cv, level, { mountains, blink: true });
+    setTimeout(() => draw(cv, level, { mountains }), 160);
+  }
+}, 4200);
+
+const pickLine = (list, n) => list[n % list.length];
+const HELLO = ["来たな。{s}でいい。", "よし、{s}だけやるか。", "見てるから、{s}。", "散歩の前に、{s}。"];
+const PRAISE = ["いい動きだった。", "今日の分、終わり。", "来ただけで十分なのに、やったな。", "その調子でいい。", "明日もここにいる。"];
+const HARD = ["きつい日に来たのが、えらい。", "次は軽くしておく。", "それでも1回は1回だ。"];
+
+/* ---- 画面の切り替え ---- */
+let tab = "today", today = L.dayOf(Date.now()), extra = null, light = false, monthShift = 0;
+const main = $("main");
+const now = () => L.summarize(data.records, today);
+const levelName = (s) => !s.level ? L.STORY[0] : `レベル ${s.level}${s.mountains ? `＋山${s.mountains}つ` : ""}`;
+const nextText = (s) => (s.level >= L.MAX_LEVEL ? `次の山まで あと${s.toNext}回` : `次のレベルまで あと${s.toNext}回`);
+
+function render() {
+  for (const b of document.querySelectorAll("nav button")) b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+  $("act").hidden = true;
+  main.className = "";
+  main.replaceChildren(...{ today: viewToday, videos: viewVideos, log: viewLog }[tab]().filter(Boolean));
+  if (loadProblem) main.prepend(h("p", { class: "card notice" }, "保存データを読み取れませんでした。バックアップがあれば「あしあと」の設定から読み込んでください。"));
+}
+function go(t) { tab = t; extra = null; monthShift = 0; render(); scrollTo(0, 0); }
+document.querySelector("nav").onclick = (e) => { const b = e.target.closest("button"); if (b) go(b.dataset.tab); };
+
+/* ---- リンクの登録 ---- */
+function register(text) {
+  const url = L.extractUrl(text);
+  if (!url) return "リンクが見つかりません。動画の「リンクをコピー」を押してから、もう一度試してください。";
+  const same = L.findSame(data.videos, url);
+  if (same) return `もう登録してあります（${same.name}）。`;
+  const name = L.autoName(data.videos, url);
+  if (!commit({ ...data, videos: [...data.videos, { id: newId(), url, name, createdAt: Date.now() }] })) return "保存できませんでした。";
+  navigator.storage?.persist?.().catch(() => {});
+  render();
+  toast(`「${name}」を登録しました`);
+  return "";
+}
+function pasteBox() {
+  const err = h("p", { class: "err", role: "status" });
+  const input = h("input", { type: "url", id: "url", autocomplete: "off", enterKeyHint: "done" });
+  const manual = h("form", { hidden: true, noValidate: true, onsubmit: (e) => { e.preventDefault(); err.textContent = register(input.value); } },
+    h("label", { for: "url" }, "欄を長押しして「ペースト」してください"), input,
+    h("button", { type: "submit", class: "btn", style: "margin-top:8px" }, "登録する"));
+  const paste = async () => {
+    try { err.textContent = register(await navigator.clipboard.readText()); }
+    catch { err.textContent = "貼り付けできませんでした。下の欄に入れてください。"; }
+    if (err.textContent) manual.hidden = false;
+  };
+  return h("div", {}, btn("コピーしたリンクを貼り付け", paste, data.videos.length ? "" : "main"), err, manual);
+}
+
+/* ---- きょう ---- */
+/** 「別の動画にする」で差し替えた動画。その日だけ有効 */
+function swapped() {
+  try { const s = JSON.parse(localStorage.getItem(SWAP)); return s?.date === today && Array.isArray(s.ids) ? s.ids : []; } catch { return []; }
+}
+const SWAP_MAX = 2;
+function pickVideo() {
+  const rank = L.rankVideos(data.videos, data.records);
+  const ids = swapped();
+  const video = data.videos.find((v) => v.id === ids.at(-1)) ?? rank[0];
+  const shown = new Set([...ids, rank[0]?.id]);
+  // 前回やったばかりの動画は後回しにする
+  const latest = L.mainRecords(data.records).at(-1)?.videoId;
+  const rest = rank.filter((v) => !shown.has(v.id));
+  const other = ids.length < SWAP_MAX ? rest.find((v) => v.id !== latest) ?? rest[0] : null;
+  return { video, swap: other && (() => { try { localStorage.setItem(SWAP, JSON.stringify({ date: today, ids: [...ids, other.id] })); } catch {} render(); }) };
+}
+function player(video) {
+  const v = L.parseVideo(video.url);
+  if (!v.embedUrl) return h("p", { class: "card" }, "この動画は、下の「元のページを開く」で見られます。終わったら、ここに戻って「できた」を押してください。");
+  return h("div", { class: "frame" }, h("iframe", {
+    src: v.embedUrl, title: video.name, allow: "autoplay; encrypted-media; fullscreen; picture-in-picture",
+    allowFullscreen: true, referrerPolicy: "strict-origin-when-cross-origin",
+  }));
+}
+const openLink = (video, text = "元のページを開く") => h("a", { class: "btn", href: video.url, target: "_blank", rel: "noopener" }, text);
+
+function viewToday() {
+  const s = now();
+  const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  if (!data.videos.length && !s.total) return [
+    h("h1", {}, "しばらく"),
+    h("div", { class: "big" }, art(0)),
+    h("p", { class: "say" }, "まだ眠っている。起こすのは、30秒の運動1回。"),
+    !standalone && h("div", { class: "card notice" }, h("b", {}, "先に「ホーム画面に追加」してください"), h("p", { style: "margin:4px 0 0" }, "Safari の共有ボタンから追加し、そのアイコンから開いて登録します。Safari で登録した動画は、追加したアプリには引き継がれません。")),
+    h("p", {}, "やってみたい動画のリンクをコピーして、下のボタンを押すだけで始められます。"),
+    pasteBox(),
+  ];
+  if (s.todayRecord && !extra) return viewDone(s);
+  if (!data.videos.length) return [h("h1", {}, "きょう"), h("div", { class: "big" }, art(s.level, { ...s, live: true })), h("p", { class: "say" }, "次にやる動画を1本、入れてくれ。"), pasteBox()];
+
+  const { video, swap } = extra ? { video: extra } : pickVideo();
+  const full = L.targetOf(L.progressOf(data.records).get(video.id));
+  const eased = s.welcomeBack || !!extra || light;
+  const seconds = eased ? L.STAGES[0] : full;
+  const sec = L.secondsLabel(seconds);
+  $("act").hidden = false;
+  main.className = "acting";
+  $("done").onclick = () => finish(video, seconds, "done");
+  $("hard").onclick = () => finish(video, seconds, "hard");
+
+  const goal = h("h1", { class: "goal" }, `${sec}だけ まねしよう`);
+  const lightBtn = !eased && full > L.STAGES[0] && btn("今日は30秒だけ", () => {
+    // 動画を読み込み直さないよう、目標の表示だけを差し替える
+    light = true; goal.textContent = "30秒だけ まねしよう"; lightBtn.remove();
+    $("done").onclick = () => finish(video, L.STAGES[0], "done");
+    $("hard").onclick = () => finish(video, L.STAGES[0], "hard");
+    scrollTo(0, 0);
+  });
+  return [
+    h("div", { class: "mate" }, art(s.level, { ...s, live: true }), h("div", {},
+      h("p", {}, extra ? "おまけだ。無理はするな。" : s.welcomeBack ? "しばらくぶり。今日は30秒でいい。" : pickLine(HELLO, s.total).replace("{s}", sec)),
+      h("span", { class: "sub" }, levelName(s)))),
+    goal,
+    player(video),
+    h("p", { class: "sub" }, `${video.name}。短い動画は、くり返しで大丈夫です。`),
+    h("div", { class: "stack" }, openLink(video), lightBtn, swap && btn("別の動画にする", swap), extra && btn("やっぱりやめる", () => { extra = null; render(); scrollTo(0, 0); })),
+  ];
+}
+
+let levelUp = false, busy = false;
+function finish(video, seconds, result) {
+  // 日付が変わった直後や、続けて2回押したときに、二重に数えないようにする
+  if (busy) return;
+  busy = true; setTimeout(() => { busy = false; }, 600);
+  today = L.dayOf(Date.now());
+  const before = now();
+  if (!commit({ ...data, records: [...data.records, { id: newId(), date: today, videoId: video.id, seconds, result, at: Date.now() }] })) return;
+  const after = now();
+  levelUp = after.level > before.level || after.mountains > before.mountains;
+  extra = null; light = false;
+  render(); scrollTo(0, 0);
+}
+/** 今日の1回で、その動画がどう進んだか */
+function stepText(r) {
+  const stage = (list) => { const p = L.progressOf(list).get(r.videoId); return p?.stage ?? 0; };
+  const a = stage(data.records.filter((x) => x.date < r.date)), b = stage(data.records.filter((x) => x.date < r.date || x.id === r.id));
+  const t = (n) => L.secondsLabel(L.STAGES[n]);
+  if (b > a) return b >= L.STAGES.length ? `この動画、クリア。最初の${t(0)}が、${t(L.STAGES.length - 1)}になりました。` : `この動画は、次から${t(b)}に進みます。`;
+  if (b < a) return `この動画は、次は${t(b)}に戻して軽くします。`;
+  return "";
+}
+function viewDone(s) {
+  const r = s.todayRecord, mine = data.records.filter((x) => x.date === today).sort((a, b) => a.at - b.at);
+  const step = stepText(r);
+  const reward = levelUp && L.DEFAULT_REWARDS[s.level] && rewardOf(s.level);
+  const next = L.rankVideos(data.videos, data.records).find((v) => !mine.some((x) => x.videoId === v.id)) ?? data.videos[0];
+  return [
+    h("h1", {}, "おつかれさま"),
+    h("div", { class: "big" }, levelUp && h("p", { class: "up", style: "margin-top:-10px" }, s.level >= L.MAX_LEVEL && s.mountains ? "新しい山に登った" : `レベル ${s.level} になった`), art(s.level, { ...s, live: true })),
+    h("p", { class: "say" }, levelUp ? `${L.STORY[s.level]}。` : pickLine(r.result === "hard" ? HARD : PRAISE, s.total)),
+    h("p", { class: "total" }, `通算 ${s.total}回目`),
+    h("p", { class: "sub" }, `${levelName(s)}・${nextText(s)}`),
+    step && h("p", { class: "card" }, step),
+    reward && h("p", { class: "card notice" }, h("b", {}, "ごほうび解禁："), reward.text),
+    mine.length > 1 && h("p", { class: "sub" }, `今日はおまけで、もう${mine.length - 1}本やりました。`),
+    h("p", {}, "今日の分は終わりです。また明日。"),
+    h("div", { class: "stack" },
+      next && btn("もう1本（おまけ）", () => { extra = next; render(); scrollTo(0, 0); }),
+      btn("今の記録を取り消す", () => {
+        if (commit({ ...data, records: data.records.filter((x) => x.id !== mine.at(-1).id) })) { levelUp = false; render(); scrollTo(0, 0); toast("取り消しました"); }
+      })),
+  ];
+}
+
+/* ---- 動画 ---- */
+function viewVideos() {
+  const prog = L.progressOf(data.records);
+  return [
+    h("h1", {}, "動画"),
+    pasteBox(),
+    data.videos.length
+      ? h("ul", { class: "rows", style: "margin-top:18px" }, data.videos.map((v) => {
+          const p = prog.get(v.id);
+          return h("li", {}, h("div", { class: "t" }, h("b", {}, v.name), h("span", { class: "sub" }, L.isCleared(p) ? "クリア" : p ? `次は${L.secondsLabel(L.targetOf(p))}` : "これから（30秒から）")),
+            h("button", { type: "button", class: "mini", onclick: () => videoDialog(v), "aria-label": `${v.name}を開く・変更` }, "開く"));
+        }))
+      : h("p", { class: "sub", style: "margin-top:14px" }, "まだ動画がありません。"),
+    h("p", { class: "sub", style: "margin-top:14px" }, "3〜5本あれば十分です。2本ずつ交互に出します。"),
+  ];
+}
+function dialog(...kids) {
+  $("dlg").replaceChildren(...kids.flat().filter(Boolean));
+  if (!$("dlg").open) $("dlg").showModal();
+}
+const closeDlg = () => $("dlg").close();
+$("dlg").onclick = (e) => { if (e.target === $("dlg")) closeDlg(); };
+function videoDialog(v) {
+  const input = h("input", { type: "text", id: "name", value: v.name, maxLength: 60, autocomplete: "off" });
+  dialog(h("h2", {}, v.name), openLink(v),
+    h("form", { onsubmit: (e) => {
+      e.preventDefault();
+      const name = input.value.trim() || v.name;
+      if (commit({ ...data, videos: data.videos.map((x) => (x.id === v.id ? { ...x, name } : x)) })) { closeDlg(); render(); }
+    } }, h("label", { for: "name" }, "名前"), input, h("button", { type: "submit", class: "btn", style: "margin-top:8px" }, "名前を保存")),
+    h("div", { class: "stack", style: "margin-top:20px" },
+      btn("この動画を削除", () => dialog(h("h2", {}, "この動画を削除しますか？"), h("p", {}, "やった回数とレベルは減りません。"), h("div", { class: "stack" },
+        btn("削除する", () => { if (commit({ ...data, videos: data.videos.filter((x) => x.id !== v.id) })) { closeDlg(); render(); toast("削除しました"); } }, "main"), btn("やめる", closeDlg)))),
+      btn("閉じる", closeDlg)));
+}
+
+/* ---- あしあと ---- */
+const rewardOf = (n) => data.rewards[n] ?? { text: L.DEFAULT_REWARDS[n], claimedAt: 0 };
+const setReward = (n, patch) => commit({ ...data, rewards: { ...data.rewards, [n]: { ...rewardOf(n), ...patch } } });
+function calendar() {
+  const [y, m] = today.split("-").map(Number);
+  const first = new Date(y, m - 1 + monthShift, 1), days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const done = new Set(data.records.map((r) => r.date));
+  const move = (n) => () => { monthShift += n; const y0 = scrollY; render(); scrollTo(0, y0); };
+  const ym = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}`;
+  return h("div", {},
+    h("div", { class: "month" }, h("button", { type: "button", class: "mini", onclick: move(-1) }, "前の月"), h("b", {}, `${first.getFullYear()}年${first.getMonth() + 1}月`), h("button", { type: "button", class: "mini", onclick: move(1), disabled: monthShift >= 0, style: monthShift >= 0 ? "visibility:hidden" : "" }, "次の月")),
+    h("div", { class: "cal" }, [..."日月火水木金土"].map((w) => h("span", { class: "w" }, w)), Array.from({ length: first.getDay() }, () => h("span")),
+      Array.from({ length: days }, (_, i) => {
+        const d = `${ym}-${String(i + 1).padStart(2, "0")}`, on = done.has(d);
+        const c = h("span", { class: `${on ? "on" : ""} ${d === today ? "now" : ""}` }, String(i + 1));
+        if (on) c.setAttribute("aria-label", `${i + 1}日 やった`);
+        return c;
+      })));
+}
+function viewLog() {
+  const s = now();
+  return [
+    h("h1", {}, "あしあと"),
+    h("div", { class: "big" }, art(s.level, { ...s, live: true })),
+    h("p", { style: "margin:10px 0 14px" }, h("b", {}, levelName(s)), h("br"), h("span", { class: "sub" }, nextText(s))),
+    h("div", { class: "stats" }, h("div", {}, h("b", {}, String(s.total)), "通算の回数"), h("div", {}, h("b", {}, String(s.cleared)), "クリアした動画"), h("div", {}, h("b", {}, String(s.returns)), "戻ってきた回数")),
+    h("h2", {}, "カレンダー"), calendar(),
+    h("h2", {}, "ごほうび"),
+    h("ul", { class: "rows" }, Object.keys(L.DEFAULT_REWARDS).map(Number).map((n) => {
+      const r = rewardOf(n), open = s.level >= n;
+      return h("li", {}, h("div", { class: "t" }, h("b", {}, r.text), h("span", { class: "sub" }, r.claimedAt ? `受け取り済み（${new Date(r.claimedAt).toLocaleDateString("ja-JP")}）` : open ? "解禁しました" : `レベル${n}・あと${L.totalForLevel(n) - s.total}回`)),
+        open && !r.claimedAt
+          ? h("button", { type: "button", class: "mini", onclick: () => { if (setReward(n, { claimedAt: Date.now() })) { const y0 = scrollY; render(); scrollTo(0, y0); toast("いいごほうびを。"); } } }, "受け取った")
+          : !r.claimedAt && h("button", { type: "button", class: "mini", onclick: () => rewardDialog(n), "aria-label": `${r.text}を変える` }, "変える"));
+    })),
+    h("h2", {}, "これまでの姿"),
+    h("ul", { class: "story" }, Array.from({ length: s.level + 1 }, (_, n) => h("li", {}, art(n), h("b", {}, n ? `レベル ${n}` : "はじめる前"), h("br"), L.STORY[n])).reverse()),
+    h("div", { style: "margin-top:28px" }, btn("設定・バックアップ", settings)),
+  ];
+}
+function rewardDialog(n) {
+  const input = h("input", { type: "text", id: "rw", value: rewardOf(n).text, maxLength: 60, autocomplete: "off" });
+  dialog(h("h2", {}, `レベル${n}のごほうび`), h("form", { onsubmit: (e) => { e.preventDefault(); if (setReward(n, { text: input.value.trim() || L.DEFAULT_REWARDS[n] })) { closeDlg(); const y0 = scrollY; render(); scrollTo(0, y0); } } },
+    h("label", { for: "rw" }, "ごほうびの内容"), input, h("div", { class: "stack", style: "margin-top:12px" }, h("button", { type: "submit", class: "btn main" }, "保存"), btn("やめる", closeDlg))));
+}
+
+/* ---- 設定・バックアップ ---- */
+function settings() {
+  dialog(h("h2", {}, "設定・バックアップ"),
+    h("p", {}, "記録はこの iPhone の中だけにあります。アプリを削除すると消えるので、ときどき書き出してください。"),
+    h("div", { class: "stack" }, btn("バックアップを書き出す", exportFile), btn("バックアップから読み込む", () => $("file").click())),
+    h("h3", {}, "忘れないために"),
+    h("p", {}, "iPhone の「リマインダー」で、毎日の時刻を決めて登録してください。「歯みがきのあと」など、すでにある習慣の直後がおすすめです。"),
+    h("h3", {}, "データの削除"),
+    h("div", { class: "stack" }, btn("すべてのデータを削除", () => dialog(h("h2", {}, "すべて削除しますか？"), h("p", {}, "動画・記録・レベルがすべて消えます。元に戻せません。"), h("div", { class: "stack" },
+      btn("削除する", () => { if (commit(L.emptyData())) { try { localStorage.removeItem(SWAP); } catch {} closeDlg(); go("today"); toast("削除しました"); } }, "main"), btn("やめる", closeDlg)))), btn("閉じる", closeDlg)));
+}
+async function exportFile() {
+  const file = new File([L.makeBackup(data)], `shibaraku-${today.replaceAll("-", "")}.json`, { type: "application/json" });
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+    else {
+      const href = URL.createObjectURL(file);
+      h("a", { href, download: file.name }).click();
+      setTimeout(() => URL.revokeObjectURL(href), 60000);
+    }
+    toast("書き出しました");
+  } catch (e) { if (e.name !== "AbortError") toast("書き出せませんでした"); }
+}
+$("file").onchange = async () => {
+  const f = $("file").files[0];
+  $("file").value = "";
+  if (!f) return;
+  try { if (commit(L.mergeBackup(data, await f.text()))) { loadProblem = false; levelUp = false; closeDlg(); render(); toast("読み込みました"); } }
+  catch (e) { toast(e.message); }
+};
+
+/* ---- 共通 ---- */
+// 元のページから戻っただけなら動画を読み込み直さない。日付が変わったときだけ作り直す
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || L.dayOf(Date.now()) === today) return;
+  today = L.dayOf(Date.now()); levelUp = false; light = false; closeDlg(); go("today");
+});
+addEventListener("storage", (e) => { if (e.key === KEY) { load(); render(); } });
+load();
+render();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
