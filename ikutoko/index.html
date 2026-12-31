@@ -67,7 +67,7 @@ h1{font-size:28px;font-weight:800;line-height:1.2}
 .sign>a{display:flex;flex-direction:column;justify-content:space-between;gap:10px;height:100%;padding:16px;border-radius:14px}
 .sign b{font-size:18px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .sign small{font-size:13px;color:var(--on-sign-2);display:block}
-.sign .arrow{width:34px;height:34px}
+.sign .mark{width:34px;height:34px}
 .sign .ib{position:absolute;right:8px;bottom:8px;color:var(--on-sign)}
 
 .list{list-style:none;margin:0;padding:0;background:var(--surface);border-radius:14px;border:1px solid var(--line)}
@@ -75,7 +75,6 @@ h1{font-size:28px;font-weight:800;line-height:1.2}
 .list li+li::before{content:"";position:absolute;top:0;left:72px;right:0;height:1px;background:var(--line)}
 .list a{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:12px 0 12px 14px;min-height:72px;border-radius:14px}
 .plate{width:44px;height:44px;border-radius:10px;background:var(--sign);color:var(--on-sign);display:grid;place-items:center;flex:none}
-.plate.page{background:none;color:var(--link);box-shadow:inset 0 0 0 2px var(--link)}
 .txt{min-width:0;flex:1}
 .txt b{display:block;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
 .txt small{display:block;font-size:14px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -306,6 +305,13 @@ const h = (tag, props = {}, ...kids) => {
   return el;
 };
 const PATHS = {
+  // 種類のアイコン。名前は「cat-」＋種類の id
+  "cat-food": '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2 0-3-2.500-3-5.500S15.500 3 17 3z"/>',
+  "cat-shop": '<path d="M5 8h14l1 13H4zM8.500 11V7a3.500 3.500 0 0 1 7 0v4"/>',
+  "cat-friend": '<circle cx="12" cy="8" r="4"/><path d="M4.500 21a7.500 7.500 0 0 1 15 0"/>',
+  "cat-outing": '<path d="M2.500 19.500l6.500-11 4 6.500 2.500-3.500 6 8z"/><circle cx="17" cy="6" r="2"/>',
+  "cat-life": '<path d="M3.500 11.500L12 4l8.500 7.500M6 9.500V20h12V9.500M10 20v-5.500h4V20"/>',
+  "cat-other": '<path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
   arrow: '<path d="M7 20v-7a3 3 0 0 1 3-3h4.500" stroke-width="3.200" stroke-linecap="butt"/><path d="M14 4.500l7 5.500-7 5.500z" fill="currentColor" stroke="none"/>',
   pin: '<path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
   more: '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>',
@@ -375,14 +381,14 @@ function signCard(p) {
   return h("div", { className: "sign", id: `p-${p.id}` },
     mapLink(p, { "aria-label": openLabel(p) },
       h("span", {}, h("b", { textContent: p.name }), h("small", { textContent: goesToRoute(p) ? nameOf(TRAVEL_MODES, p.travelModeId) : "場所のページ" })),
-      icon(goesToRoute(p) ? "arrow" : "pin", "arrow")),
+      icon(`cat-${p.categoryId}`, "mark")),
     moreBtn(p));
 }
 function row(p) {
   const route = goesToRoute(p);
   return h("li", { id: `p-${p.id}` },
     mapLink(p, { "aria-label": openLabel(p) },
-      h("span", { className: route ? "plate" : "plate page" }, icon(route ? "arrow" : "pin")),
+      h("span", { className: "plate" }, icon(`cat-${p.categoryId}`)),
       h("span", { className: "txt" }, h("b", { textContent: p.name }),
         h("small", { textContent: [nameOf(CATEGORIES, p.categoryId), route ? p.address || p.memo.split("\n")[0] : "場所のページを開く"].filter(Boolean).join("・") }))),
     moreBtn(p));
