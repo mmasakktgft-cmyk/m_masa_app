@@ -35,9 +35,11 @@ jobs:
       - run: npm ci && npm test
         working-directory: meal-app
       - run: node --test ikutoko/logic.test.mjs
+      - run: node --test shibaraku/logic.test.mjs
       # 直下（/<リポジトリ名>/）にはアプリ一覧と、古い Service Worker を片付ける sw.js を置く
       # キャンプ場ノート（camp-note/）はビルド不要の1ページなので、そのまま /<リポジトリ名>/camp-note/ に置く
       # いくとこ（ikutoko/）も同じくビルド不要で、/<リポジトリ名>/ikutoko/ に置く
+      # しばらく（shibaraku/）は、いまは動画の再生確認ページ（check/）だけを公開する
       - run: |
           mkdir site
           cp -r pages-root/. site/
@@ -45,6 +47,8 @@ jobs:
           cp -r camp-note site/camp-note
           cp -r ikutoko site/ikutoko
           rm site/ikutoko/logic.test.mjs site/ikutoko/README.md
+          mkdir site/shibaraku
+          cp -r shibaraku/logic.js shibaraku/check site/shibaraku/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
